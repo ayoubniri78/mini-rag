@@ -1,0 +1,79 @@
+name: mini-rag
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: mini-rag-mongodb
+    restart: unless-stopped
+    ports:
+      - "27007:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mini-rag-app
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-5000}:5000"
+    environment:
+      APP_NAME: "${APP_NAME:-mini-RAG}"
+      APP_VERSION: "${APP_VERSION:-0.1}"
+      AI_API_KEY: "${AI_API_KEY:-}"
+      FILE_ALLOWED_TYPES: '${FILE_ALLOWED_TYPES:-["text/plain", "application/pdf"]}'
+      FILE_MAX_SIZE: "${FILE_MAX_SIZE:-10}"
+      FILE_DEFAULT_CHUNK_SIZE: "${FILE_DEFAULT_CHUNK_SIZE:-512000}"
+      MONGODB_URL: "mongodb://mongodb:27017"
+      MONGODB_DATABASE: "${MONGODB_DATABASE:-mini_rag}"
+      GENERATION_BACKEND: "${GENERATION_BACKEND:-COHERE}"
+      EMBEDDING_BACKEND: "${EMBEDDING_BACKEND:-COHERE}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      OPENAI_API_URL: "${OPENAI_API_URL:-}"
+      COHERE_API_KEY: "${COHERE_API_KEY:-}"
+      GENERATION_MODEL_ID: "${GENERATION_MODEL_ID:-command-a-03-2025}"
+      EMBEDDING_MODEL_ID: "${EMBEDDING_MODEL_ID:-embed-v4.0}"
+      EMBEDDING_MODEL_SIZE: "${EMBEDDING_MODEL_SIZE:-1536}"
+      INPUT_DAFAULT_MAX_CHARACTERS: "${INPUT_DAFAULT_MAX_CHARACTERS:-1536}"
+      GENERATION_DAFAULT_MAX_TOKENS: "${GENERATION_DAFAULT_MAX_TOKENS:-1000}"
+      GENERATION_DAFAULT_TEMPERATURE: "${GENERATION_DAFAULT_TEMPERATURE:-0.1}"
+      VECTOR_DB_BACKEND: "QDRANT"
+      VECTOR_DB_PATH: "qdrant_db"
+      VECTOR_DB_DISTANCE_METHODE: "${VECTOR_DB_DISTANCE_METHODE:-cosine}"
+      PRIMARY_LANG: "${PRIMARY_LANG:-fr}"
+      DEFAULT_LANG: "${DEFAULT_LANG:-fr}"
+    volumes:
+      - mini_rag_data:/app/assets/files
+    networks:
+      - backend
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/v1/health', timeout=2)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+networks:
+  backend:
+
+volumes:
+  mongodb_data:
+  mini_rag_data:
